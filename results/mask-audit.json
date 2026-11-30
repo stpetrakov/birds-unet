@@ -1,0 +1,94 @@
+{
+  "train": {
+    "n_masks": 8382,
+    "image_modes": {
+      "L": 5,
+      "RGB": 8377
+    },
+    "mask_modes": {
+      "L": 8380,
+      "LA": 2
+    },
+    "files_containing_value": {
+      "0": 8382,
+      "51": 8382,
+      "102": 8382,
+      "153": 8382,
+      "204": 8381,
+      "255": 8103
+    },
+    "total_pixels_per_value": {
+      "0": 1262113929,
+      "51": 33398705,
+      "102": 13753618,
+      "153": 12408157,
+      "204": 24972833,
+      "255": 155984431
+    },
+    "rules": {
+      "eq255": {
+        "empty_images": 279,
+        "mean_per_image_foreground_fraction": 0.10488563141332541,
+        "median_per_image_foreground_fraction": 0.09194039712659258
+      },
+      "gt127": {
+        "empty_images": 0,
+        "mean_per_image_foreground_fraction": 0.13028941536985547,
+        "median_per_image_foreground_fraction": 0.11566809869818032
+      }
+    },
+    "mean_per_image_iou_between_rules": 0.7885689980148324,
+    "median_per_image_iou_between_rules": 0.8430317189449203
+  },
+  "val": {
+    "n_masks": 1406,
+    "image_modes": {
+      "RGB": 1406
+    },
+    "mask_modes": {
+      "L": 1406
+    },
+    "files_containing_value": {
+      "0": 1406,
+      "51": 1406,
+      "102": 1406,
+      "153": 1406,
+      "204": 1406,
+      "255": 1357
+    },
+    "total_pixels_per_value": {
+      "0": 211400329,
+      "51": 5508076,
+      "102": 2259020,
+      "153": 2099212,
+      "204": 4230151,
+      "255": 26221143
+    },
+    "rules": {
+      "eq255": {
+        "empty_images": 49,
+        "mean_per_image_foreground_fraction": 0.10590819150705588,
+        "median_per_image_foreground_fraction": 0.09162778378378378
+      },
+      "gt127": {
+        "empty_images": 0,
+        "mean_per_image_foreground_fraction": 0.13145918113942429,
+        "median_per_image_foreground_fraction": 0.11636036036036036
+      }
+    },
+    "mean_per_image_iou_between_rules": 0.7874292656324924,
+    "median_per_image_iou_between_rules": 0.8448234431219646
+  },
+  "sha256_duplicates": {
+    "images": {
+      "shared_unique_hashes_between_splits": 0,
+      "additional_copies_within_train": 1,
+      "additional_copies_within_val": 0
+    },
+    "gt": {
+      "shared_unique_hashes_between_splits": 0,
+      "additional_copies_within_train": 0,
+      "additional_copies_within_val": 0
+    }
+  }
+}
