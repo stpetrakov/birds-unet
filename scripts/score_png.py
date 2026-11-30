@@ -3,9 +3,13 @@ import argparse
 import json
 from pathlib import Path
 from statistics import mean
+import sys
 
 import numpy as np
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from mask_io import mask_first_channel
 
 
 def png_paths(root):
@@ -18,11 +22,7 @@ def pixels(path):
     with Image.open(path) as img:
         if img.format != "PNG":
             raise ValueError(f"Expected PNG content in {path}")
-        if img.mode == "1":
-            img = img.convert("L")
-        elif img.mode == "P":
-            img = img.convert("RGB")
-        return np.array(img.getchannel(0))
+        return np.array(mask_first_channel(img))
 
 
 def image_iou(pred, target):

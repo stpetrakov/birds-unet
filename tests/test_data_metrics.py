@@ -8,6 +8,8 @@ import torch
 
 from data import BirdsDataset, collate_birds
 from metrics import batch_ious, image_iou, restore_mask
+from scripts.audit_masks import audit_split
+from scripts.score_png import score
 
 
 class DatasetTests(unittest.TestCase):
@@ -54,6 +56,26 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(sample["orig_size"], (4, 7))
         self.assertEqual(set(sample), {"path", "image", "orig_size"})
         self.assertEqual(sample["image"].shape, (3, 8, 8))
+
+    def test_label_indices_and_visual_palettes(self):
+        labels = np.array([[0, 255, 0]], dtype=np.uint8)
+        self.masks.mkdir()
+        predictions = Path(self.tmp.name) / "predictions"
+        for name, indices in [("raw", labels), ("visual", labels // 255)]:
+            relative = f"{name}.png"
+            self.save(self.images, relative, labels)
+            self.save(predictions, relative, labels)
+            mask = Image.fromarray(indices.copy())
+            palette = np.zeros((256, 3), dtype=np.uint8)
+            # Raw labels have inverted display colors; indices 0/1 encode black/white.
+            palette[0 if name == "raw" else 1] = 255
+            mask.putpalette(palette.tobytes())
+            mask.save(self.masks / relative)
+        dataset = BirdsDataset(self.images, self.masks, (1, 3), original_masks=True)
+        for sample in dataset:
+            np.testing.assert_array_equal(sample["original_mask"], labels // 255)
+        self.assertEqual(audit_split(Path(self.tmp.name))["total_pixels_per_value"], {0: 4, 255: 2})
+        self.assertEqual(score(predictions, self.masks)["mean_iou_gt_eq_255"], 1.)
 
     def test_conflicts_and_missing_masks(self):
         self.save(self.images, "tern/a.jpg", [[0, 0]])

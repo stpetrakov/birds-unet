@@ -5,9 +5,13 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
+import sys
 
 import numpy as np
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from mask_io import mask_first_channel
 
 
 def audit_split(split):
@@ -26,9 +30,7 @@ def audit_split(split):
             continue
         with Image.open(path) as source:
             mask_modes[source.mode] += 1
-            if source.mode in {"P", "1"}:
-                source = source.convert("RGB" if source.mode == "P" else "L")
-            counts = source.getchannel(0).histogram()
+            counts = mask_first_channel(source).histogram()
         for value, count in enumerate(counts):
             if count:
                 files_per_value[value] += 1

@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image, ImageEnhance, ImageOps
 import torch
 from torch.utils.data import Dataset
+from mask_io import mask_first_channel
 
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
@@ -27,15 +28,6 @@ def _index(root, extensions):
             raise ValueError(f"Conflicting filenames: {result[key]} and {relative}")
         result[key] = relative
     return result
-
-
-def mask_first_channel(image):
-    """Extract the first color channel, ignoring any alpha channel."""
-    if image.mode == "P":
-        image = image.convert("RGB")
-    if image.mode == "1":
-        return image.convert("L")
-    return image.getchannel(0)
 
 
 def binary_mask(first_channel):
