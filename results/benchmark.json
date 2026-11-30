@@ -1,0 +1,45 @@
+{
+  "checkpoint_sha256": "7392ee2c6d485a8982dc52793b5842ba99d4c4926630189a17703ba312976b1c",
+  "torch": "2.15.0",
+  "platform": "macOS-26.7.3-arm64-arm-64bit",
+  "device": "mps",
+  "hardware": "Apple M4 Pro",
+  "cpu_threads": 4,
+  "workers": 2,
+  "batch_size": 16,
+  "input_size": 320,
+  "threshold": 0.5,
+  "split": "val",
+  "images": 1406,
+  "warmup_per_shape": 5,
+  "repeats": 3,
+  "timed_scope": "model forward including layout/dtype conversions, synchronized; excludes image read, host/device transfer, mask resize, scoring and PNG writing",
+  "baseline": "eager",
+  "optimized": "fused-fp16",
+  "measurements": {
+    "eager": {
+      "mean_ms_per_image": 2.3032897614983403,
+      "median_ms_per_image": 2.303016594594595,
+      "replicate_ms_per_image": [
+        2.306024094594595,
+        2.303016594594595,
+        2.3008285953058314
+      ],
+      "mean_iou": 0.8330987853056339
+    },
+    "fused-fp16": {
+      "mean_ms_per_image": 1.8843594044570886,
+      "median_ms_per_image": 1.8844461294452346,
+      "replicate_ms_per_image": [
+        1.886316236130868,
+        1.8823158477951634,
+        1.8844461294452346
+      ],
+      "mean_iou": 0.8330990728286579
+    }
+  },
+  "speedup_factor": 1.2223197740570895,
+  "throughput_increase_percent": 22.231977405708946,
+  "latency_reduction_percent": 18.188347990082164,
+  "iou_drop": -2.875230240562132e-07
+}

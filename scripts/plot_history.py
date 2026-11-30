@@ -19,6 +19,7 @@ def main():
         parser.error("Expected at least one <experiment>/history.csv")
     fig, axes = plt.subplots(2, len(files), figsize=(4 * len(files), 6),
                              squeeze=False, layout="constrained")
+    all_ious = []
     for col, path in enumerate(files):
         with path.open(newline="") as handle:
             rows = list(csv.DictReader(handle))
@@ -33,7 +34,7 @@ def main():
         scores.plot(epochs, ious, ".-", color="#247a58")
         best = ious.index(max(ious))
         scores.scatter(epochs[best], ious[best], s=65, facecolor="none", edgecolor="#212121")
-        scores.set_ylim(0, 1)
+        all_ious.extend(ious)
         scores.set_xlabel("Эпоха")
         for ax in (losses, scores):
             ax.xaxis.set_major_locator(MaxNLocator(integer=True))
@@ -41,6 +42,10 @@ def main():
         if col == 0:
             losses.set_ylabel("Функция потерь")
             scores.set_ylabel("Средний IoU на val")
+    low, high = min(all_ious), max(all_ious)
+    margin = max(0.015, (high - low) * 0.1)
+    for ax in axes[1]:
+        ax.set_ylim(max(0, low - margin), min(1, high + margin))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.output, dpi=155)
     plt.close(fig)

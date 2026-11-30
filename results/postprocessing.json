@@ -1,0 +1,12 @@
+{
+  "split": "val",
+  "images": 1406,
+  "mode": "eager",
+  "device": "mps",
+  "mean_iou": {
+    "bilinear_then_threshold_0.5": 0.8330987853056326,
+    "bilinear_then_threshold_0.4": 0.8334637979941765,
+    "bilinear_then_threshold_0.6": 0.831318354791434,
+    "threshold_0.5_then_nearest": 0.8320060963306845
+  }
+}

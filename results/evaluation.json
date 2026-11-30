@@ -1,0 +1,7 @@
+{
+  "split": "val",
+  "images": 1406,
+  "mean_iou": 0.8330988408354737,
+  "mode": "eager",
+  "device": "cpu"
+}

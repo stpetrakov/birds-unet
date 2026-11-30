@@ -1,0 +1,8 @@
+{
+  "device": "mps",
+  "torch": "2.15.0",
+  "platform": "macOS-26.7.3-arm64-arm-64bit",
+  "python": "3.12.13",
+  "init_from": "03_finetune/best.pt",
+  "init_from_sha256": "90011d9973131cae2385fe576a1dcc9125c2fc0d0ae452fba9c8a58c9444dc6f"
+}
