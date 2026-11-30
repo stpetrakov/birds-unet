@@ -1,6 +1,7 @@
 """Train on train, select by unweighted image-wise IoU on the full val split."""
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
@@ -125,11 +126,26 @@ def run(args):
         raise ValueError("The resume config differs from the checkpoint config")
     if cfg["epochs"] < 1 or not (0 <= cfg["dice_weight"] <= 1):
         raise ValueError("Expected epochs >= 1 and 0 <= dice_weight <= 1")
+    parent_state = None
+    init_from = last.get("init_from", "") if last is not None else ""
+    init_hash = last.get("init_from_sha256", "") if last is not None else ""
+    if last is None:
+        source = args.init_from
+        if source is not None:
+            init_from = str(source)
+        elif cfg.get("init_from_run"):
+            init_from = str(Path(cfg["init_from_run"]) / "best.pt")
+            source = args.runs_dir / init_from
+        if source is not None:
+            with source.open("rb") as f:
+                init_hash = hashlib.file_digest(f, "sha256").hexdigest()
+                f.seek(0)
+                parent_state = load_checkpoint(f)["model"]
     (out / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
     meta = {
         "device": str(device), "torch": str(torch.__version__),
         "platform": platform.platform(), "python": platform.python_version(),
-        "init_from": last.get("init_from") if last else str(args.init_from or ""),
+        "init_from": init_from, "init_from_sha256": init_hash,
     }
     if device.type == "cuda":
         meta["gpu"] = torch.cuda.get_device_name(device)
@@ -148,11 +164,12 @@ def run(args):
     train_loader = make_loader(train, cfg["batch_size"], cfg["workers"], True, device, gen)
     val_loader = make_loader(val, cfg["val_batch_size"], cfg["workers"], False, device,
                              torch.Generator().manual_seed(cfg["seed"]))
-    model = UNet(pretrained=cfg["pretrained"] and last is None and not args.init_from)
+    model = UNet(pretrained=cfg["pretrained"] and last is None and parent_state is None)
     if last is not None:
         model.load_state_dict(last["model"])
-    elif args.init_from is not None:
-        model.load_state_dict(load_checkpoint(args.init_from)["model"])
+    elif parent_state is not None:
+        model.load_state_dict(parent_state)
+        del parent_state
     model.encoder.requires_grad_(not cfg["freeze_encoder"])
     model.to(device, memory_format=torch.channels_last)
     decoder = [p for name, p in model.named_parameters() if not name.startswith("encoder.")]
@@ -191,7 +208,7 @@ def run(args):
         weights = dict(epoch=epoch, config=cfg, model=model.state_dict(), val_iou=val_iou)
         atomic_save(dict(**weights, optimizer=opt.state_dict(),
                          scheduler=scheduler.state_dict(), history=history,
-                         best_iou=best, init_from=meta["init_from"]), last_path)
+                         best_iou=best, init_from=init_from, init_from_sha256=init_hash), last_path)
         if improved:
             atomic_save(weights, best_path)
         write_history(history, out / "history.csv")
