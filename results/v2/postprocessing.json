@@ -1,0 +1,12 @@
+{
+  "split": "val",
+  "images": 1406,
+  "mode": "fused-fp16",
+  "device": "mps",
+  "mean_iou": {
+    "bilinear_then_threshold_0.5": 0.8505536977951975,
+    "bilinear_then_threshold_0.4": 0.8489252424002072,
+    "bilinear_then_threshold_0.6": 0.8488656219469752,
+    "threshold_0.5_then_nearest": 0.8500812228383235
+  }
+}

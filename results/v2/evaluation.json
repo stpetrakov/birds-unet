@@ -1,0 +1,10 @@
+{
+  "split": "val",
+  "images": 1406,
+  "mean_iou": 0.8505568656459469,
+  "mode": "eager",
+  "device": "mps",
+  "checkpoint_sha256": "0b864c67f05ed6a41ecc34327f0be7dc300cd66267d521b58a48dfa5dc64e986",
+  "git_commit": "841eb58c663d63f007d2da746f4b23fffb22f779",
+  "download_url": "https://github.com/stpetrakov/birds-unet/releases/download/v2/submission.pt"
+}

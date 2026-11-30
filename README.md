@@ -1,8 +1,8 @@
 # Сегментация птиц с U-Net
 
-Проект строит бинарную маску птицы по одной фотографии. Релиз **v2** объединяет две U-Net. Исходные чекпоинты дали **0,8505536978 среднего IoU на 1 406 изображениях val** в режиме `fused-fp16` на MPS. [Расчёт на исходных чекпоинтах](results/v2/compare-final-single-scale.json) · [Рецепт модели](configs/recipes/submission.yaml) · [Скачать веса](https://github.com/stpetrakov/birds-unet/releases/download/v2/submission.pt)
+Релиз **v2** предсказывает бинарную маску птицы по одной фотографии. На всех **1 406 изображениях val** скачанные веса дали **0,850557 среднего IoU** в обычном PyTorch на Apple M4 Pro. В ускоренном режиме результат **0,850554** подтвердился независимым пересчётом по сохранённым PNG. [Проверка скачанных весов](results/v2/evaluation.json) · [Пересчёт по PNG](results/v2/png-score.json)
 
-Из локальной копии релизного чекпоинта получили 1 406 PNG в режиме `fused-fp16`. Независимый пересчёт по этим файлам дал **0,8505536978** при `gt == 255`. [Пересчёт по PNG](results/v2/png-score.json)
+Модель объединяет две U-Net. Готовый чекпоинт содержит оба энкодера и декодера. [Скачать веса](https://github.com/stpetrakov/birds-unet/releases/download/v2/submission.pt) · [Рецепт модели](configs/recipes/submission.yaml)
 
 [Отчёт и графики](report.md) · [Ответы на вопросы](answers.md) · [Открыть в Google Colab](https://colab.research.google.com/github/stpetrakov/birds-unet/blob/v2/colab.ipynb)
 
@@ -71,7 +71,7 @@ python scripts/package_multiview.py --recipe configs/recipes/submission.yaml --r
 python benchmark.py --checkpoint "$MODEL" --data-root "$DATA" --device "$DEVICE" --optimized "$MODE" --batch-size 6 --threads 4 --workers 2 --warmup 5 --repeats 3 --sample-size 192 --sample-seed 41 --json benchmark-final.json
 ```
 
-Обычный PyTorch и ускоренный режим получают один чекпоинт, одни батчи и одинаковую постобработку. Скрипт прогревает каждую форму батча, чередует режимы и синхронизирует устройство до и после прямого прохода. JSON содержит устройство, число изображений, время на изображение, IoU обоих вариантов и разницу. Для этого сравнения выбираются 192 изображения без повторов с фиксированным seed 41. [Методика и результаты](report.md#скорость)
+Обычный PyTorch и ускоренный режим получают один чекпоинт, одни батчи и одинаковую постобработку. Скрипт прогревает каждую форму батча, чередует режимы и синхронизирует устройство до и после прямого прохода. JSON содержит устройство, число изображений, время на изображение, IoU обоих вариантов и разницу. На Apple M4 Pro для 192 изображений при seed 41 получилось 122,47 мс/фото в `eager` и 110,98 мс/фото в `fused-fp16`, ускорение 1,103×. [Протокол замера](results/v2/benchmark.json) [Методика и результаты](report.md#скорость)
 
 ## Проверка реализации
 
