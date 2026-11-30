@@ -1,15 +1,15 @@
 # Сегментация птиц с U-Net
 
-Проект строит бинарную маску птицы по одной фотографии. Релиз **v2-rc1** объединяет две U-Net. На всех 1 406 изображениях val у выбранной комбинации **0,8498117602 среднего IoU** в режиме `fused-fp16` на Apple M4 Pro. Разметка для этой оценки — первый канал исходной маски, равный 255. [Расчёт на val](results/v2/compare-multiscale-early.json) · [Рецепт модели](configs/recipes/submission.yaml) · [Скачать веса](https://github.com/stpetrakov/birds-unet/releases/download/v2-rc1/submission.pt)
+Проект строит бинарную маску птицы по одной фотографии. Релиз **v2** объединяет две U-Net. Исходные чекпоинты дали **0,8505536978 среднего IoU на 1 406 изображениях val** в режиме `fused-fp16` на MPS. [Расчёт на исходных чекпоинтах](results/v2/compare-final-single-scale.json) · [Рецепт модели](configs/recipes/submission.yaml) · [Скачать веса](https://github.com/stpetrakov/birds-unet/releases/download/v2/submission.pt)
 
-[Отчёт и графики](report.md) · [Ответы на вопросы](answers.md) · [Открыть в Google Colab](https://colab.research.google.com/github/stpetrakov/birds-unet/blob/v2-rc1/colab.ipynb)
+[Отчёт и графики](report.md) · [Ответы на вопросы](answers.md) · [Открыть в Google Colab](https://colab.research.google.com/github/stpetrakov/birds-unet/blob/v2/colab.ipynb)
 
 ## Установка и загрузка весов
 
 Проверенная версия Python — 3.12. Команды выполняются из корня репозитория.
 
 ```bash
-git clone --branch v2-rc1 --depth 1 https://github.com/stpetrakov/birds-unet.git
+git clone --branch v2 --depth 1 https://github.com/stpetrakov/birds-unet.git
 cd birds-unet
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -55,20 +55,21 @@ python train.py --config configs/05_convnext.yaml --data-root "$DATA" --runs-dir
 python train.py --config configs/07_dino.yaml --data-root "$DATA" --runs-dir "$RUNS"
 python train.py --config configs/08_convnext_refine.yaml --data-root "$DATA" --runs-dir "$RUNS" --keep-epochs
 python train.py --config configs/09_dino_refine.yaml --data-root "$DATA" --runs-dir "$RUNS" --keep-epochs
+python scripts/average_checkpoints.py --output "$RUNS/09_dino_refine/avg.pt" "$RUNS/09_dino_refine/epochs/epoch-001.pt" "$RUNS/09_dino_refine/epochs/epoch-002.pt" "$RUNS/09_dino_refine/epochs/epoch-003.pt"
 python scripts/package_multiview.py --recipe configs/recipes/submission.yaml --runs-dir "$RUNS" --storage-dtype fp32 --output "$RUNS/submission.pt"
 ```
 
-Рецепт использует первую эпоху каждого из запусков 08 и 09. Флаг `--keep-epochs` сохраняет нужные снимки в `epochs/epoch-001.pt`. При сборке вещественные параметры сохраняются в FP32. FP16 используется при запуске ускоренного режима. Конфигурации архитектур, промежуточные уровни разметки и формулы потерь приведены в технической заметке. [Обучение 05–09](docs/experiments.md) · [Итоговый рецепт](configs/recipes/submission.yaml)
+Состав рецепта — ConvNeXt (08) — эпоха 3 и ResNet-18 с DINO (09) — среднее эпох 1, 2, 3. Снимки эпох создаются аргументом `--keep-epochs`. Вещественные параметры упаковываются в FP32. Функции потерь и порядок обучения описаны в технической заметке. [Обучение](docs/experiments.md) · [Итоговый рецепт](configs/recipes/submission.yaml)
 
 Для Google Colab загрузите архив в `MyDrive/birds-hw/data.zip`, включите GPU и выполните ячейки ноутбука. По умолчанию он скачивает веса релиза. При `train_all = True` чекпоинты и журналы обучения сохраняются на Drive после каждой эпохи. [Ноутбук](colab.ipynb)
 
 ## Сравнение скорости
 
 ```bash
-python benchmark.py --checkpoint "$MODEL" --data-root "$DATA" --device "$DEVICE" --optimized "$MODE" --batch-size 6 --threads 4 --workers 2 --warmup 5 --repeats 3 --json benchmark-rc1.json
+python benchmark.py --checkpoint "$MODEL" --data-root "$DATA" --device "$DEVICE" --optimized "$MODE" --batch-size 6 --threads 4 --workers 2 --warmup 5 --repeats 3 --sample-size 192 --sample-seed 41 --json benchmark-final.json
 ```
 
-Обычный PyTorch и ускоренный режим получают один чекпоинт, одни батчи и одинаковую постобработку. Скрипт прогревает каждую форму батча, чередует режимы и синхронизирует устройство до и после прямого прохода. JSON содержит устройство, число изображений, время на изображение, IoU обоих вариантов и разницу. Подробности измерения на базовой модели 04 приведены в отчёте. [Методика и результаты](report.md#скорость)
+Обычный PyTorch и ускоренный режим получают один чекпоинт, одни батчи и одинаковую постобработку. Скрипт прогревает каждую форму батча, чередует режимы и синхронизирует устройство до и после прямого прохода. JSON содержит устройство, число изображений, время на изображение, IoU обоих вариантов и разницу. Для этого сравнения выбираются 192 изображения без повторов с фиксированным seed 41. [Методика и результаты](report.md#скорость)
 
 ## Проверка реализации
 
