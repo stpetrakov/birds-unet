@@ -14,7 +14,7 @@ from torch.utils.data import DataLoader
 from torchvision.models.resnet import BasicBlock, Bottleneck, ResNet
 
 from data import BirdsDataset, collate_birds
-from model import UNet
+from model import build_model
 
 
 MODES = ("eager", "fused", "fused-fp16")
@@ -71,7 +71,7 @@ def load_checkpoint(args):
     device = device_for(args.device)
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     config = checkpoint["config"]
-    model = UNet(pretrained=False)
+    model = build_model(config, pretrained=False)
     model.load_state_dict(checkpoint["model"], strict=True)
     return model.eval(), config, device
 

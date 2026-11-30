@@ -1,0 +1,17 @@
+name: submission
+storage_dtype: fp32
+size: 512
+threshold: 0.5
+members:
+  - checkpoint: 08_convnext_refine/epochs/epoch-001.pt
+    weight: 2
+    global_scales: [320, 384, 448]
+    flip: true
+    zoom_scale: 1.7
+    local_weight: 0.5
+  - checkpoint: 09_dino_refine/epochs/epoch-001.pt
+    weight: 1
+    global_scales: [320, 384, 448]
+    flip: true
+    zoom_scale: 1.7
+    local_weight: 0.5

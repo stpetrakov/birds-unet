@@ -35,10 +35,47 @@ def binary_mask(first_channel):
     return (np.asarray(first_channel) == 255).astype(np.uint8)
 
 
-def _augment_pair(image, mask):
+def normalize_rgb(image):
+    """Convert a resized RGB PIL image to a contiguous ImageNet-normalized CHW tensor."""
+    rgb = np.asarray(image).transpose(2, 0, 1).astype(np.float32, order="C")
+    rgb /= 255.0
+    rgb -= MEAN[:, None, None]
+    rgb /= STD[:, None, None]
+    return torch.from_numpy(rgb)
+
+
+def _training_bird_box(mask):
+    """Match the inference ROI margin; jitter position and extent only in training."""
+    values = np.asarray(mask)
+    foreground = values == 255
+    if not foreground.any():
+        foreground = values >= 153
+    if not foreground.any():
+        return (0, 0, *mask.size)
+    xs = np.flatnonzero(foreground.any(axis=0))
+    ys = np.flatnonzero(foreground.any(axis=1))
+    scale = random.uniform(1.45, 1.95)
+
+    def interval(indices, limit):
+        lo, hi = int(indices[0]), int(indices[-1]) + 1
+        length = max(1, min(limit, round(max(0.12 * limit, (hi - lo) * scale))))
+        center = (lo + hi) / 2 + random.uniform(-0.08, 0.08) * (hi - lo)
+        start = min(limit - length, max(0, round(center - length / 2)))
+        return start, start + length
+
+    left, right = interval(xs, mask.width)
+    top, bottom = interval(ys, mask.height)
+    return left, top, right, bottom
+
+
+def _augment_pair(image, mask, roi_crop_probability=0):
     if random.random() < 0.5:
         image, mask = ImageOps.mirror(image), ImageOps.mirror(mask)
-    if random.random() < 0.5:
+    if roi_crop_probability:
+        if random.random() < roi_crop_probability:
+            box = _training_bird_box(mask)
+            image, mask = image.crop(box), mask.crop(box)
+    elif random.random() < 0.5:
         w, h = image.size
         scale = random.uniform(0.82, 1.0)
         cw, ch = max(1, round(w * scale)), max(1, round(h * scale))
@@ -49,7 +86,8 @@ def _augment_pair(image, mask):
 
 
 class BirdsDataset(Dataset):
-    def __init__(self, images_dir, masks_dir, size, augment=False, *, original_masks=False):
+    def __init__(self, images_dir, masks_dir, size, augment=False, *, original_masks=False, aux_levels=(),
+                 roi_crop_probability=0):
         self.images_dir = Path(images_dir)
         self.masks_dir = None if masks_dir is None else Path(masks_dir)
         self.size = (size, size) if isinstance(size, int) else tuple(size)
@@ -59,6 +97,14 @@ class BirdsDataset(Dataset):
             raise ValueError("Original ground truth requires paired, unaugmented data")
         if augment and self.masks_dir is None:
             raise ValueError("Paired augmentation requires a mask directory")
+        if not 0 <= roi_crop_probability <= 1 or (roi_crop_probability and not augment):
+            raise ValueError("ROI mixing requires training augmentation and a probability in [0,1]")
+        self.roi_crop_probability = roi_crop_probability
+        self.aux_levels = tuple(aux_levels)
+        if self.aux_levels and self.masks_dir is None:
+            raise ValueError("Auxiliary targets require a mask directory")
+        if any(not isinstance(level, (int, np.integer)) or not 1 <= level <= 255 for level in self.aux_levels):
+            raise ValueError("Auxiliary mask levels must be integers between 1 and 255")
         self.augment = augment
         self.original_masks = original_masks
         images = _index(self.images_dir, IMAGE_EXTENSIONS)
@@ -95,19 +141,17 @@ class BirdsDataset(Dataset):
             if self.original_masks:
                 sample["original_mask"] = binary_mask(mask)
             if self.augment:
-                image, mask = _augment_pair(image, mask)
+                image, mask = _augment_pair(image, mask, self.roi_crop_probability)
             mask = mask.resize(self.size[::-1], Image.Resampling.NEAREST)
             sample["mask"] = torch.from_numpy(binary_mask(mask)).unsqueeze(0).float()
+            if getattr(self, "aux_levels", ()):
+                levels = np.asarray(self.aux_levels, dtype=np.uint8)[:, None, None]
+                sample["auxiliary_targets"] = torch.from_numpy(np.asarray(mask) >= levels).float()
         image = image.resize(self.size[::-1], Image.Resampling.BILINEAR)
         if self.augment and random.random() < 0.6:
             image = ImageEnhance.Brightness(image).enhance(random.uniform(0.85, 1.15))
             image = ImageEnhance.Contrast(image).enhance(random.uniform(0.85, 1.15))
-        # One contiguous CHW allocation, then vectorized operations in place.
-        rgb = np.asarray(image).transpose(2, 0, 1).astype(np.float32, order="C")
-        rgb /= 255.0
-        rgb -= MEAN[:, None, None]
-        rgb /= STD[:, None, None]
-        sample["image"] = torch.from_numpy(rgb)
+        sample["image"] = normalize_rgb(image)
         return sample
 
 
@@ -120,6 +164,8 @@ def collate_birds(samples):
     }
     if "mask" in samples[0]:
         batch["mask"] = torch.stack([row["mask"] for row in samples])
+    if "auxiliary_targets" in samples[0]:
+        batch["auxiliary_targets"] = torch.stack([row["auxiliary_targets"] for row in samples])
     if "original_mask" in samples[0]:
         batch["original_mask"] = [row["original_mask"] for row in samples]
     return batch

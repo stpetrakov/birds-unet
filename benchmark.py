@@ -3,15 +3,19 @@ import argparse
 import hashlib
 import json
 import platform
+import random
 from pathlib import Path
 from statistics import mean, median
 from time import perf_counter_ns
 
+import numpy as np
+from PIL import Image
 import torch
+from torch.utils.data import DataLoader, Subset
 
 from inference import (MODES, add_common_args, device_description, forward, load_checkpoint,
                        make_loader, prepare_model, sync)
-from metrics import batch_ious
+from metrics import batch_ious, image_iou, restore_mask
 
 
 def checkpoint_sha256(path: Path) -> str:
@@ -32,16 +36,33 @@ def main():
                         help="Warmup forwards per backend and distinct batch shape")
     parser.add_argument("--repeats", type=int, default=3,
                         help="Measured forwards per backend on every val batch")
+    parser.add_argument("--sample-size", type=int,
+                        help="Use a fixed random sample of val for timing; default is full val")
+    parser.add_argument("--sample-seed", type=int, default=41)
+    parser.add_argument("--eager-png-dir", type=Path,
+                        help="Save the first measured eager prediction for each image, outside the timer")
     parser.add_argument("--json", type=Path, help="Write a machine-readable copy")
     args = parser.parse_args()
     if args.warmup < 1 or args.repeats < 1:
         parser.error("warmup and repeats must both be positive")
 
+    if args.eager_png_dir:
+        out = args.eager_png_dir.resolve()
+        inputs = args.data_root.resolve()
+        if out.is_relative_to(inputs) or inputs.is_relative_to(out):
+            parser.error("Choose disjoint dataset and prediction directories")
     source, config, device = load_checkpoint(args)
     modes = ("eager", args.optimized)
     models = {mode: prepare_model(source, mode, device) for mode in modes}
+    del source
     val_root = args.data_root / "val"
     loader = make_loader(val_root / "images", val_root / "gt", config["size"], args)
+    if args.sample_size is not None:
+        if not 1 <= args.sample_size <= len(loader.dataset):
+            parser.error("sample-size must be between 1 and the number of validation images")
+        indices = sorted(random.Random(args.sample_seed).sample(range(len(loader.dataset)), args.sample_size))
+        loader = DataLoader(Subset(loader.dataset, indices), batch_size=args.batch_size,
+                            num_workers=args.workers, collate_fn=loader.collate_fn)
     totals_ms = {mode: [0.0] * args.repeats for mode in modes}
     ious = {mode: [] for mode in modes}
     warmed_shapes = set()
@@ -70,8 +91,19 @@ def main():
                 if repeat == 0:
                     outputs[mode] = output
         for mode in modes:
-            ious[mode].extend(batch_ious(outputs[mode].cpu(), batch["original_mask"],
-                                         threshold=config.get("threshold", 0.5)))
+            logits = outputs[mode].cpu()
+            threshold = config.get("threshold", 0.5)
+            if args.eager_png_dir and mode == "eager":
+                for logit, size, relative, gt in zip(
+                    logits, batch["orig_size"], batch["path"], batch["original_mask"]
+                ):
+                    mask = restore_mask(logit[0], size, threshold)
+                    ious[mode].append(image_iou(mask, gt))
+                    destination = (out / relative).with_suffix(".png")
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    Image.fromarray(mask.astype(np.uint8) * 255).save(destination)
+            else:
+                ious[mode].extend(batch_ious(logits, batch["original_mask"], threshold))
         total_images += len(images)
 
     measurements = {}
@@ -102,6 +134,11 @@ def main():
         "latency_reduction_percent": (1 - 1 / speedup) * 100,
         "iou_drop": drop,
     }
+    if args.eager_png_dir:
+        result["eager_png_images"] = len(ious["eager"])
+    if args.sample_size is not None:
+        result["sample"] = {"size": args.sample_size, "seed": args.sample_seed,
+                            "method": "uniform without replacement, sorted by original image index"}
     message = json.dumps(result, indent=2, allow_nan=False)
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)

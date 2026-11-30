@@ -1,79 +1,79 @@
 # Сегментация птиц с U-Net
 
-Модель принимает фотографию и сохраняет одноканальную PNG-маску в исходном размере. Белый пиксель обозначает птицу, чёрный — фон. Обученные веса входят в репозиторий. Результат лучшего чекпоинта на всех 1 406 изображениях val — **0,8331 среднего IoU**. [Фактический конфиг](results/04_refine/config.yaml) · [SHA‑256](weights/SHA256SUMS)
+Проект строит бинарную маску птицы по одной фотографии. Релиз **v2-rc1** объединяет две U-Net. На всех 1 406 изображениях val у выбранной комбинации **0,8498117602 среднего IoU** в режиме `fused-fp16` на Apple M4 Pro. Разметка для этой оценки — первый канал исходной маски, равный 255. [Расчёт на val](results/v2/compare-multiscale-early.json) · [Рецепт модели](configs/recipes/submission.yaml) · [Скачать веса](https://github.com/stpetrakov/birds-unet/releases/download/v2-rc1/submission.pt)
 
-[Отчёт и графики](report.md) · [Ответы на вопросы](answers.md) · [Скачать веса](https://github.com/stpetrakov/birds-unet/raw/refs/heads/main/weights/best.pt) · [Открыть в Colab](https://colab.research.google.com/github/stpetrakov/birds-unet/blob/main/colab.ipynb)
+[Отчёт и графики](report.md) · [Ответы на вопросы](answers.md) · [Открыть в Google Colab](https://colab.research.google.com/github/stpetrakov/birds-unet/blob/v2-rc1/colab.ipynb)
 
-## Установка и данные
+## Установка и загрузка весов
 
-Проверенная локальная среда — Python 3.12. Для оценки и предсказаний достаточно CPU. Для обучения можно выбрать MPS на Apple Silicon или CUDA на NVIDIA.
+Проверенная версия Python — 3.12. Команды выполняются из корня репозитория.
 
 ```bash
-git clone https://github.com/stpetrakov/birds-unet.git
+git clone --branch v2-rc1 --depth 1 https://github.com/stpetrakov/birds-unet.git
 cd birds-unet
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python scripts/download_weights.py
 ```
 
-Скачайте [архив задания](https://drive.google.com/file/d/10f1H2T-5W-BiqabHHtlZ4ASs19TZmg8R/view?usp=drive_link). Команды ниже рассчитаны на архив с папкой `data` внутри.
+Скрипт скачивает `weights/submission.pt` и проверяет его размер и SHA‑256 по манифесту. Чекпоинт содержит оба энкодера и декодера. Для предсказаний достаточно готового файла. [Манифест](weights/submission.json)
+
+## Оценка на val и предсказание
+
+Скачайте архив задания и распакуйте в отдельную папку. Внутри `DATA` должны быть `train/images`, `train/gt`, `val/images` и `val/gt`. [Архив данных](https://drive.google.com/file/d/10f1H2T-5W-BiqabHHtlZ4ASs19TZmg8R/view?usp=drive_link)
 
 ```bash
 python -m zipfile -e /path/to/data.zip ./dataset
 DATA=./dataset/data
+MODEL=weights/submission.pt
+DEVICE=mps
+MODE=fused-fp16
+
+python evaluate.py --data-root "$DATA" --checkpoint "$MODEL" --device "$DEVICE" --mode "$MODE" --batch-size 6 --workers 2 --threads 4
+python predict.py --images-dir /path/to/test/images --output-dir predictions --checkpoint "$MODEL" --device "$DEVICE" --mode "$MODE" --batch-size 6
 ```
 
-В `$DATA` должны находиться `train/images`, `train/gt`, `val/images` и `val/gt`. Изображение и маска сопоставляются по относительному пути без расширения. В архиве встречаются шесть значений яркости. Для основной оценки пиксель первого канала считается птицей при значении ровно 255. В отчёте отдельно показано влияние другого порога.
+Эти параметры повторяют режим исходного расчёта на MPS. Для NVIDIA задайте `DEVICE=cuda`, для CPU — `DEVICE=cpu` и `MODE=fused`. Значения в последних разрядах могут зависеть от устройства и режима вычислений.
 
-## Оценка и получение масок
+Для закрытой выборки достаточно папки с изображениями JPG, JPEG или PNG. Вход `test/images/Wren/001.jpeg` даёт `predictions/Wren/001.png` исходной высоты и ширины. На выходе один канал со значениями 0 и 255. Для пересчёта метрики непосредственно по сохранённым маскам выполните
 
 ```bash
-python evaluate.py --data-root "$DATA" --checkpoint weights/best.pt --device auto
-python predict.py --checkpoint weights/best.pt --images-dir /path/to/test/images --output-dir predictions --device auto
+python predict.py --images-dir "$DATA/val/images" --output-dir predictions-val --checkpoint "$MODEL" --device "$DEVICE" --mode "$MODE" --batch-size 6
+python scripts/score_png.py --pred-dir predictions-val --gt-dir "$DATA/val/gt" --json png-iou.json
 ```
 
-Для входа `test/images/Wren/001.jpeg` результатом будет `predictions/Wren/001.png`. Каталог изображений может содержать подпапки любой глубины. Достаточно файлов JPG, JPEG и PNG. Для новой выборки укажите отдельный пустой выходной каталог.
+## Обучение и сборка релизной модели
 
-Для независимого пересчёта по сохранённым предсказаниям на val выполните
+Путь к данным задаётся через `DATA`. Каждый запуск пишет конфигурацию, журнал эпох, `best.pt` и `last.pt` в отдельную папку `RUNS`. Для продолжения с последней эпохи добавьте `--resume` к той же команде. Ниже приведена цепочка, необходимая для релизной модели. Для 05 исходное расписание рассчитано на девять эпох, фактическое обучение остановлено после пятой.
 
 ```bash
-python predict.py --checkpoint weights/best.pt --images-dir "$DATA/val/images" --output-dir predictions-val
-python scripts/score_png.py --pred-dir predictions-val --gt-dir "$DATA/val/gt"
+RUNS=./runs
+python train.py --config configs/03_finetune.yaml --data-root "$DATA" --runs-dir "$RUNS"
+python train.py --config configs/04_refine.yaml --data-root "$DATA" --runs-dir "$RUNS"
+python train.py --config configs/05_convnext.yaml --data-root "$DATA" --runs-dir "$RUNS" --stop-after-epoch 5
+python train.py --config configs/07_dino.yaml --data-root "$DATA" --runs-dir "$RUNS"
+python train.py --config configs/08_convnext_refine.yaml --data-root "$DATA" --runs-dir "$RUNS" --keep-epochs
+python train.py --config configs/09_dino_refine.yaml --data-root "$DATA" --runs-dir "$RUNS" --keep-epochs
+python scripts/package_multiview.py --recipe configs/recipes/submission.yaml --runs-dir "$RUNS" --storage-dtype fp32 --output "$RUNS/submission.pt"
 ```
 
-## Повторение обучения
+Рецепт использует первую эпоху каждого из запусков 08 и 09. Флаг `--keep-epochs` сохраняет нужные снимки в `epochs/epoch-001.pt`. При сборке вещественные параметры сохраняются в FP32. FP16 используется при запуске ускоренного режима. Конфигурации архитектур, промежуточные уровни разметки и формулы потерь приведены в технической заметке. [Обучение 05–09](docs/experiments.md) · [Итоговый рецепт](configs/recipes/submission.yaml)
+
+Для Google Colab загрузите архив в `MyDrive/birds-hw/data.zip`, включите GPU и выполните ячейки ноутбука. По умолчанию он скачивает веса релиза. При `train_all = True` чекпоинты и журналы обучения сохраняются на Drive после каждой эпохи. [Ноутбук](colab.ipynb)
+
+## Сравнение скорости
 
 ```bash
-python train.py --config configs/01_bce.yaml --data-root "$DATA" --runs-dir runs
-python train.py --config configs/02_dice.yaml --data-root "$DATA" --runs-dir runs
-python train.py --config configs/03_finetune.yaml --data-root "$DATA" --runs-dir runs
-python train.py --config configs/04_refine.yaml --data-root "$DATA" --runs-dir runs
-python scripts/plot_history.py --runs-dir runs --output runs/learning-curves.png
+python benchmark.py --checkpoint "$MODEL" --data-root "$DATA" --device "$DEVICE" --optimized "$MODE" --batch-size 6 --threads 4 --workers 2 --warmup 5 --repeats 3 --json benchmark-rc1.json
 ```
 
-Четвёртый эксперимент стартует с лучшей эпохи третьего, поэтому для него нужен файл `runs/03_finetune/best.pt`. При первом обучении torchvision загрузит официальный ImageNet-чекпоинт ResNet‑18. Запуск с готовыми весами работает офлайн. После каждой эпохи в `runs/<имя>/` записываются `last.pt` с состоянием оптимизатора, `best.pt` лучшей эпохи, `history.csv`, параметры и сведения о среде. Чтобы продолжить прерванное обучение, повторите ту же команду с `--resume`. Seed, разрешение, состав train, аугментации, функция потерь и скорости обучения заданы в YAML. Числа при повторном обучении могут немного различаться между платформами.
-
-## Google Colab
-
-Поместите архив в `MyDrive/birds-hw/data.zip`, откройте [ноутбук](colab.ipynb) и выполните ячейки по порядку. По умолчанию он оценивает готовые веса. Чтобы обучить все четыре варианта, выберите GPU и поставьте `train_all = True`. Ноутбук пишет чекпоинты и логи каждого запуска в `MyDrive/birds-hw/runs` и продолжает с последней сохранённой эпохи. Для закрытого набора укажите в `predict_images` путь к каталогу изображений.
-
-## Ускоренный инференс
-
-```bash
-python benchmark.py --checkpoint weights/best.pt --data-root "$DATA" --device mps --optimized fused-fp16 --batch-size 16 --workers 2 --threads 4 --warmup 5 --repeats 3 --json benchmark.json
-python predict.py --checkpoint weights/best.pt --images-dir /path/to/test/images --output-dir predictions-fast --device mps --mode fused-fp16 --batch-size 16
-```
-
-Эти команды повторяют режим замера на Apple M4 Pro. На NVIDIA укажите `--device cuda`, а для CPU используйте `--device cpu` и `fused` в качестве ускоренного режима.
-
-Скрипт прогревает каждый режим и каждый встретившийся размер батча, чередует порядок запусков, синхронизирует GPU до и после измерения и сохраняет время каждого повтора. В измерение входит прямой проход и преобразование формата входного тензора. Чтение файлов, перенос на устройство, восстановление размера и запись PNG выполняются за пределами таймера. Оба режима получают один и тот же тензор из одного и того же батча и используют один чекпоинт. Результаты замера приведены в [отчёте](report.md).
+Обычный PyTorch и ускоренный режим получают один чекпоинт, одни батчи и одинаковую постобработку. Скрипт прогревает каждую форму батча, чередует режимы и синхронизирует устройство до и после прямого прохода. JSON содержит устройство, число изображений, время на изображение, IoU обоих вариантов и разницу. Подробности измерения на базовой модели 04 приведены в отчёте. [Методика и результаты](report.md#скорость)
 
 ## Проверка реализации
 
 ```bash
 python -m unittest discover -s tests
 python scripts/audit_masks.py --data-root "$DATA" --output mask-audit.json
-python scripts/compare_postprocessing.py --checkpoint weights/best.pt --data-root "$DATA" --json postprocessing.json
+python scripts/plot_history.py --runs-dir results --output curves.png
 ```
-
-Датасет и аугментации находятся в `data.py`, модель — в `model.py`, оптимизация — в `train.py`, преобразование логитов в маску и IoU — в `metrics.py`. Основной и ускоренный инференс используют общий код в `inference.py`.

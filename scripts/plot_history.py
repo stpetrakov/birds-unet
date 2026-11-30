@@ -17,14 +17,17 @@ def main():
     files = sorted(args.runs_dir.glob("*/history.csv"))
     if not files:
         parser.error("Expected at least one <experiment>/history.csv")
-    fig, axes = plt.subplots(2, len(files), figsize=(4 * len(files), 6),
+    columns = min(4, len(files))
+    groups = (len(files) + columns - 1) // columns
+    fig, axes = plt.subplots(2 * groups, columns, figsize=(4 * columns, 6 * groups),
                              squeeze=False, layout="constrained")
     all_ious = []
-    for col, path in enumerate(files):
+    for index, path in enumerate(files):
         with path.open(newline="") as handle:
             rows = list(csv.DictReader(handle))
         epochs = [int(r["epoch"]) for r in rows]
-        losses, scores = axes[:, col]
+        group, col = divmod(index, columns)
+        losses, scores = axes[2 * group : 2 * group + 2, col]
         losses.set_title(path.parent.name)
         for key, color, label in [("train_loss", "#195b75", "train"),
                                   ("val_loss", "#c26537", "val")]:
@@ -44,8 +47,11 @@ def main():
             scores.set_ylabel("Средний IoU на val")
     low, high = min(all_ious), max(all_ious)
     margin = max(0.015, (high - low) * 0.1)
-    for ax in axes[1]:
+    for ax in axes[1::2].flat:
         ax.set_ylim(max(0, low - margin), min(1, high + margin))
+    for col in range(len(files) - columns * (groups - 1), columns):
+        axes[-2, col].set_visible(False)
+        axes[-1, col].set_visible(False)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.output, dpi=155)
     plt.close(fig)

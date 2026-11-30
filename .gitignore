@@ -7,3 +7,4 @@ data/
 runs/
 predictions/
 *.tmp
+weights/submission.pt

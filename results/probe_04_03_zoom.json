@@ -1,0 +1,28 @@
+{
+  "checkpoint_run": "04_refine",
+  "ensemble_with": "03_finetune",
+  "scale": 1.9,
+  "device": "cpu",
+  "mode": "fused",
+  "images": 1406,
+  "seconds": 109.70972391602118,
+  "gt": "first channel == 255",
+  "mean_iou": {
+    "base": 0.8330988260564588,
+    "flip_mean": 0.8352875129132358,
+    "flip_zoom_50": 0.8372558720546046,
+    "flip_zoomflip_50": 0.8377205809327403,
+    "flip_zoomflip_75": 0.8376065769920694,
+    "ensemble_flip_mean": 0.834864824441426,
+    "ensemble_zoom_flip_mean": 0.8376561910461698
+  },
+  "delta_vs_base": {
+    "base": 0.0,
+    "flip_mean": 0.002188686856776978,
+    "flip_zoom_50": 0.004157045998145814,
+    "flip_zoomflip_50": 0.00462175487628147,
+    "flip_zoomflip_75": 0.004507750935610622,
+    "ensemble_flip_mean": 0.00176599838496716,
+    "ensemble_zoom_flip_mean": 0.0045573649897110435
+  }
+}

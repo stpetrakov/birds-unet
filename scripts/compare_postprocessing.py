@@ -1,6 +1,7 @@
 """Compare four output-mask rules on the same logits of every val image."""
 import argparse
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -13,16 +14,17 @@ from inference import add_common_args, forward, load_checkpoint, make_loader, pr
 from metrics import image_iou, restore_mask
 
 
-def scores_for_image(logit, target):
+def scores_for_image(logit, target, selected=0.5):
     scores = {
         f"bilinear_then_threshold_{threshold}": image_iou(
             restore_mask(logit, target.shape, threshold), target
         )
-        for threshold in (0.5, 0.4, 0.6)
+        for threshold in dict.fromkeys((selected, 0.5, 0.4, 0.6))
     }
-    binary = Image.fromarray((logit >= 0).astype(np.uint8))
+    cutoff = math.log(selected / (1.0 - selected))
+    binary = Image.fromarray((logit >= cutoff).astype(np.uint8))
     nearest = np.asarray(binary.resize(target.shape[::-1], Image.Resampling.NEAREST))
-    scores["threshold_0.5_then_nearest"] = image_iou(nearest, target)
+    scores[f"threshold_{selected}_then_nearest"] = image_iou(nearest, target)
     return scores
 
 
@@ -43,7 +45,7 @@ def main():
         images = batch["image"].to(device).contiguous()
         logits = forward(model, images, args.mode).cpu().numpy()
         for logit, gt in zip(logits, batch["original_mask"]):
-            for rule, iou in scores_for_image(logit[0], gt).items():
+            for rule, iou in scores_for_image(logit[0], gt, config.get("threshold", 0.5)).items():
                 totals[rule] = totals.get(rule, 0.0) + iou
             count += 1
     result = {"split": "val", "images": count, "mode": args.mode, "device": str(device),

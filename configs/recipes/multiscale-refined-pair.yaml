@@ -1,0 +1,14 @@
+name: multiscale_refined_pair
+size: 512
+threshold: 0.5
+members:
+  - checkpoint: 08_convnext_refine/best.pt
+    global_scales: [320, 384, 448]
+    flip: true
+    zoom_scale: 1.7
+    local_weight: 0.5
+  - checkpoint: 09_dino_refine/best.pt
+    global_scales: [320, 384, 448]
+    flip: true
+    zoom_scale: 1.7
+    local_weight: 0.5

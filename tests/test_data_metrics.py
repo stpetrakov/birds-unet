@@ -57,6 +57,22 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(set(sample), {"path", "image", "orig_size"})
         self.assertEqual(sample["image"].shape, (3, 8, 8))
 
+    def test_auxiliary_threshold_order_and_resize(self):
+        labels = np.array([[0, 153, 204, 255]], dtype=np.uint8)
+        self.save(self.images, "bird.png", labels)
+        self.save(self.masks, "bird.png", np.stack((labels, np.full_like(labels, 255)), axis=-1))
+        old = BirdsDataset(self.images, self.masks, (2, 8))[0]
+        sample = BirdsDataset(self.images, self.masks, (2, 8), aux_levels=(204, 153))[0]
+        self.assertNotIn("auxiliary_targets", collate_birds([old]))
+        for key in ("image", "mask"):
+            self.assertTrue(torch.equal(old[key], sample[key]))
+        batch = collate_birds([sample, sample])
+        self.assertEqual(tuple(batch["auxiliary_targets"].shape), (2, 2, 2, 8))
+        self.assertEqual(batch["auxiliary_targets"].dtype, torch.float32)
+        enlarged = np.tile(np.repeat(labels, 2, axis=1), (2, 1))
+        for channel, level in enumerate((204, 153)):
+            np.testing.assert_array_equal(batch["auxiliary_targets"][0, channel].numpy(), enlarged >= level)
+
     def test_label_indices_and_visual_palettes(self):
         labels = np.array([[0, 255, 0]], dtype=np.uint8)
         self.masks.mkdir()

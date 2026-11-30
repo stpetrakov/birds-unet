@@ -1,0 +1,96 @@
+{
+  "name": "three_unets",
+  "recipe_sha256": "2fd5226369a6a436e4506e210589008a6ae7909249d44a01e1f58071a74bd287",
+  "members": [
+    {
+      "checkpoint": "05_convnext/best.pt",
+      "sha256": "42d597ea2abf7488a06a3c56220d74b977c92de9e3031b488fb9f561f2eca985",
+      "run": "05_convnext",
+      "epoch": 5,
+      "index": 1,
+      "input_size": 256,
+      "flip": true,
+      "zoom_scale": 1.7,
+      "local_weight": 0.5
+    },
+    {
+      "checkpoint": "06_roi/best.pt",
+      "sha256": "b47e29e5548fa9aad110ab718a432d6648ba04bb08213ae9b48de6f752bea878",
+      "run": "06_roi",
+      "epoch": 4,
+      "index": 2,
+      "input_size": 512,
+      "flip": false,
+      "zoom_scale": null,
+      "local_weight": 0.5
+    },
+    {
+      "checkpoint": "07_dino/best.pt",
+      "sha256": "bf0d9e63ee6012d7abbf3ae755e2f9b09e80eb58733a123e74012f3128158bac",
+      "run": "07_dino",
+      "epoch": 3,
+      "index": 3,
+      "input_size": 320,
+      "flip": true,
+      "zoom_scale": 1.7,
+      "local_weight": 0.5
+    }
+  ],
+  "canvas_size": 512,
+  "split": "val",
+  "images": 1406,
+  "threshold": 0.5,
+  "gt": "first channel == 255",
+  "device": "mps",
+  "mode": "fused-fp16",
+  "batch_size": 6,
+  "equal_weight_results": [
+    {
+      "members": [
+        1
+      ],
+      "mean_iou": 0.8447522919567748
+    },
+    {
+      "members": [
+        2
+      ],
+      "mean_iou": 0.8380242650454872
+    },
+    {
+      "members": [
+        3
+      ],
+      "mean_iou": 0.8444206440868307
+    },
+    {
+      "members": [
+        1,
+        2
+      ],
+      "mean_iou": 0.8442705854867129
+    },
+    {
+      "members": [
+        1,
+        3
+      ],
+      "mean_iou": 0.8476153679089051
+    },
+    {
+      "members": [
+        2,
+        3
+      ],
+      "mean_iou": 0.8432961224756285
+    },
+    {
+      "members": [
+        1,
+        2,
+        3
+      ],
+      "mean_iou": 0.8458756692795055
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+name: 07_dino
+encoder: dino_resnet18
+dino_amp: true
+aux_levels:
+- 204
+- 153
+aux_weight: 0.2
+init_from_run: 04_refine
+seed: 41
+size: 320
+batch_size: 12
+val_batch_size: 16
+workers: 2
+threads: 4
+epochs: 4
+train_subset: 0
+max_steps_per_epoch: 400
+pretrained: true
+freeze_encoder: false
+augment: true
+decoder_lr: 0.00025
+encoder_lr: 2.5e-05
+weight_decay: 0.0001
+dice_weight: 0.5
+threshold: 0.5

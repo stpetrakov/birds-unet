@@ -1,0 +1,13 @@
+name: three_unets
+size: 512
+threshold: 0.5
+members:
+  - checkpoint: 05_convnext/best.pt
+    flip: true
+    zoom_scale: 1.7
+    local_weight: 0.5
+  - checkpoint: 06_roi/best.pt
+  - checkpoint: 07_dino/best.pt
+    flip: true
+    zoom_scale: 1.7
+    local_weight: 0.5

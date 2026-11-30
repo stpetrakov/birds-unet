@@ -1,0 +1,26 @@
+name: 08_convnext_refine
+encoder: convnext_refine
+init_from_run: 05_convnext
+aux_levels:
+- 204
+- 153
+aux_weight: 0.2
+boundary_weight: 0.15
+boundary_kernel: 9
+seed: 41
+size: 384
+batch_size: 12
+val_batch_size: 16
+workers: 4
+threads: 4
+epochs: 3
+train_subset: 0
+max_steps_per_epoch: 560
+pretrained: true
+freeze_encoder: false
+augment: true
+decoder_lr: 0.00025
+encoder_lr: 3.5e-05
+weight_decay: 0.0001
+dice_weight: 0.5
+threshold: 0.5
