@@ -2,6 +2,8 @@
 
 Проект строит бинарную маску птицы по одной фотографии. Релиз **v2** объединяет две U-Net. Исходные чекпоинты дали **0,8505536978 среднего IoU на 1 406 изображениях val** в режиме `fused-fp16` на MPS. [Расчёт на исходных чекпоинтах](results/v2/compare-final-single-scale.json) · [Рецепт модели](configs/recipes/submission.yaml) · [Скачать веса](https://github.com/stpetrakov/birds-unet/releases/download/v2/submission.pt)
 
+Из локальной копии релизного чекпоинта получили 1 406 PNG в режиме `fused-fp16`. Независимый пересчёт по этим файлам дал **0,8505536978** при `gt == 255`. [Пересчёт по PNG](results/v2/png-score.json)
+
 [Отчёт и графики](report.md) · [Ответы на вопросы](answers.md) · [Открыть в Google Colab](https://colab.research.google.com/github/stpetrakov/birds-unet/blob/v2/colab.ipynb)
 
 ## Установка и загрузка весов

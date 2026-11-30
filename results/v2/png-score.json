@@ -1,0 +1,6 @@
+{
+  "images": 1406,
+  "mean_iou_gt_eq_255": 0.8505536977951983,
+  "sensitivity_mean_iou_gt_gt_127": 0.8450239848144271,
+  "sensitivity_minus_primary_iou": -0.005529712980771206
+}

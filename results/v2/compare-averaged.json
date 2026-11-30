@@ -1,0 +1,123 @@
+{
+  "name": "averaged_multiscale_refined_pair",
+  "recipe_sha256": "9e295ec90b235f033a07491bf3a4d6bf016b51b09ad7278692083d13c6fa7fa7",
+  "members": [
+    {
+      "checkpoint": "08_convnext_refine/avg.pt",
+      "sha256": "a3845b1df5daa9e7c68b62ec54ed3163b4cf954b24ea546523c20da8ce8879fd",
+      "run": "08_convnext_refine",
+      "epoch": null,
+      "global_scales": [
+        320,
+        384,
+        448
+      ],
+      "index": 1,
+      "input_size": 384,
+      "flip": true,
+      "zoom_scale": 1.7,
+      "local_weight": 0.5
+    },
+    {
+      "checkpoint": "09_dino_refine/avg.pt",
+      "sha256": "fad3a7412aec873c80812b352ea2e0057ab3a8bc9597fb5a84b60e803e9e8d3e",
+      "run": "09_dino_refine",
+      "epoch": null,
+      "global_scales": [
+        320,
+        384,
+        448
+      ],
+      "index": 2,
+      "input_size": 384,
+      "flip": true,
+      "zoom_scale": 1.7,
+      "local_weight": 0.5
+    }
+  ],
+  "canvas_size": 512,
+  "split": "val",
+  "images": 1406,
+  "threshold": 0.5,
+  "gt": "first channel == 255",
+  "device": "mps",
+  "mode": "fused-fp16",
+  "batch_size": 6,
+  "equal_weight_results": [
+    {
+      "members": [
+        1
+      ],
+      "mean_iou": 0.8489321611121935
+    },
+    {
+      "members": [
+        2
+      ],
+      "mean_iou": 0.8472764153606055
+    },
+    {
+      "members": [
+        1,
+        2
+      ],
+      "mean_iou": 0.8503487492563433
+    }
+  ],
+  "pair_calibration": [
+    {
+      "relative_weights": [
+        1,
+        1
+      ],
+      "first_weight": 0.5,
+      "threshold": 0.4,
+      "mean_iou": 0.8494187104560034
+    },
+    {
+      "relative_weights": [
+        1,
+        1
+      ],
+      "first_weight": 0.5,
+      "threshold": 0.5,
+      "mean_iou": 0.8503487492563433
+    },
+    {
+      "relative_weights": [
+        1,
+        1
+      ],
+      "first_weight": 0.5,
+      "threshold": 0.6,
+      "mean_iou": 0.8478442274012621
+    },
+    {
+      "relative_weights": [
+        2,
+        1
+      ],
+      "first_weight": 0.6666666666666666,
+      "threshold": 0.4,
+      "mean_iou": 0.8491297409433772
+    },
+    {
+      "relative_weights": [
+        2,
+        1
+      ],
+      "first_weight": 0.6666666666666666,
+      "threshold": 0.5,
+      "mean_iou": 0.8504722131221023
+    },
+    {
+      "relative_weights": [
+        2,
+        1
+      ],
+      "first_weight": 0.6666666666666666,
+      "threshold": 0.6,
+      "mean_iou": 0.8483116661784402
+    }
+  ]
+}
